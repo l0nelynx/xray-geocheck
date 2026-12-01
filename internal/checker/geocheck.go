@@ -39,7 +39,7 @@ func RunGeocheck(ctx context.Context, bin, socksAddr string) model.GeoResult {
 		return res
 	}
 	res.OK = true
-	res.Report = json.RawMessage(raw)
+	res.Report = refineNotebookLM(runCtx, raw, socksAddr, proxyGET)
 	if err != nil {
 		res.Error = err.Error()
 	}

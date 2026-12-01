@@ -46,9 +46,20 @@ func isSuccess(targetURL string, status int) bool {
 }
 
 func doGET(ctx context.Context, socksAddr, targetURL string) (int, error) {
-	dialer, err := proxy.SOCKS5("tcp", socksAddr, nil, proxy.Direct)
+	resp, err := proxyGET(ctx, socksAddr, targetURL)
 	if err != nil {
 		return 0, err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	return resp.StatusCode, nil
+}
+
+// proxyGET returns the first response through socksAddr. The caller closes the body.
+func proxyGET(ctx context.Context, socksAddr, targetURL string) (*http.Response, error) {
+	dialer, err := proxy.SOCKS5("tcp", socksAddr, nil, proxy.Direct)
+	if err != nil {
+		return nil, err
 	}
 	transport := &http.Transport{
 		DialContext:         asContextDialer(dialer).DialContext,
@@ -65,15 +76,9 @@ func doGET(ctx context.Context, socksAddr, targetURL string) (int, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	return resp.StatusCode, nil
+	return client.Do(req)
 }
 
 type contextDialer interface {
